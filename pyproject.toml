@@ -26,7 +26,7 @@ build-backend = "setuptools.build_meta"
 include = ["identidad_co*"]
 
 [tool.setuptools.package-data]
-identidad_co = ["divipola.json"]
+identidad_co = ["divipola.json", "personal.html"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]

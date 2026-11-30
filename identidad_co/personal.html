@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consulta personal · Identidad Colombia</title>
+  <style>
+    :root { font: 100% system-ui, sans-serif; color: #17283a; background: #edf3f1; color-scheme: light; }
+    body { margin: 0; padding: clamp(1rem, 6vw, 4rem); }
+    main { max-width: 40rem; margin: auto; background: white; border: 1px solid #cedbd7; border-radius: 1rem; padding: clamp(1rem, 5vw, 2rem); }
+    h1 { margin: 0 0 .55rem; line-height: 1.18; font-size: clamp(1.75rem, 4vw, 2.35rem); }
+    p { line-height: 1.55; margin: .5rem 0 1rem; }
+    form { display: grid; gap: .85rem; }
+    [hidden] { display: none !important; }
+    label { font-weight: 600; }
+    input:not([type="checkbox"]) { display: block; box-sizing: border-box; width: 100%; border: 1px solid #8fa5a0; border-radius: .4rem; padding: .66rem; margin-top: .3rem; font: inherit; color: inherit; }
+    .names { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+    .consent { display: flex; align-items: baseline; gap: .5rem; font-weight: 400; }
+    button { justify-self: start; padding: .68rem .94rem; font: inherit; font-weight: 650; border-radius: .45rem; background: #124e43; color: white; border: 1px solid #124e43; cursor: pointer; }
+    button:disabled { opacity: .62; cursor: wait; }
+    .quiet { background: white; color: #124e43; margin-top: 1.35rem; }
+    :focus-visible { outline: 3px solid #247d87; outline-offset: 2px; }
+    output { display: block; margin-top: 1rem; font-weight: 600; }
+    output:empty { display: none; }
+    .result { border-left: 4px solid #216552; padding: .6rem .9rem; margin-top: 1.1rem; background: #f0f7f4; }
+    .result p { margin: .2rem 0; }
+    #nombre { font-size: 1.2rem; font-weight: 750; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Consulta mi cédula</h1>
+    <p id="instruccion"></p>
+    <noscript>Activa JavaScript para usar los formularios de consulta local.</noscript>
+    <form id="registro" method="post" autocomplete="off" hidden>
+      <label>Número de cédula
+        <input type="text" name="numero_documento" inputmode="numeric" pattern="[1-9][0-9]{0,9}" maxlength="10" required>
+      </label>
+      <div class="names">
+        <label>Nombres <input type="text" name="nombres" maxlength="120" required></label>
+        <label>Apellidos <input type="text" name="apellidos" maxlength="120" required></label>
+      </div>
+      <label class="consent">
+        <input type="checkbox" name="confirmo_datos_propios" required>
+        <span>Confirmo que estos datos son míos y autorizo guardarlos durante 60 días para consultarlos en este equipo.</span>
+      </label>
+      <button type="submit">Guardar mis datos</button>
+    </form>
+
+    <form id="consulta" method="post" autocomplete="off" hidden>
+      <label>Número de cédula
+        <input type="text" name="numero_documento" inputmode="numeric" pattern="[1-9][0-9]{0,9}" maxlength="10" required>
+      </label>
+      <button type="submit">Consultar</button>
+    </form>
+    <output id="estado" role="status"></output>
+    <section id="resultado" class="result" aria-live="polite" hidden>
+      <p id="nombre"></p>
+      <p>Fuente: registro que guardaste en este equipo. Vigencia oficial: sin verificar.</p>
+    </section>
+    <button type="button" id="borrar" class="quiet" hidden>Borrar mi registro</button>
+  </main>
+  <script>
+    const context = __CONTEXTO_PERSONAL__;
+    const registerForm = document.querySelector('#registro');
+    const lookupForm = document.querySelector('#consulta');
+    const instruction = document.querySelector('#instruccion');
+    const status = document.querySelector('#estado');
+    const resultBox = document.querySelector('#resultado');
+    const nameOutput = document.querySelector('#nombre');
+    const removeButton = document.querySelector('#borrar');
+
+    registerForm.hidden = context.registrado;
+    lookupForm.hidden = !context.registrado;
+    removeButton.hidden = !context.registrado;
+    instruction.textContent = context.registrado
+      ? 'Ingresa el número que registraste para consultar tu nombre completo.'
+      : 'Registra tus datos una vez. Después podrás consultar tu nombre ingresando solo tu cédula.';
+
+    async function submit(path, method, body) {
+      const response = await fetch(path, {
+        method,
+        headers: { 'Content-Type': 'application/json', 'X-Identidad-Local': context.token },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      const result = await response.json();
+      if (response.status === 422) throw new Error('Revisa el número y los datos que ingresaste.');
+      if (!response.ok) throw new Error(result.mensaje || 'No se pudo completar la solicitud.');
+      return result;
+    }
+
+    registerForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = registerForm.querySelector('button');
+      const values = new FormData(registerForm);
+      button.disabled = true;
+      status.textContent = 'Guardando…';
+      try {
+        await submit('/personal/registro', 'POST', {
+          numero_documento: values.get('numero_documento').trim(),
+          nombres: values.get('nombres').trim(),
+          apellidos: values.get('apellidos').trim(),
+          confirmo_datos_propios: values.has('confirmo_datos_propios')
+        });
+        location.reload();
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    lookupForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = lookupForm.querySelector('button');
+      const values = new FormData(lookupForm);
+      button.disabled = true;
+      resultBox.hidden = true;
+      nameOutput.textContent = '';
+      status.textContent = 'Consultando…';
+      try {
+        const result = await submit('/personal/consulta', 'POST', {
+          numero_documento: values.get('numero_documento').trim()
+        });
+        status.textContent = '';
+        nameOutput.textContent = result.nombre_completo;
+        resultBox.hidden = false;
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    removeButton.addEventListener('click', async () => {
+      if (!window.confirm('¿Quieres borrar tu registro de este equipo?')) return;
+      removeButton.disabled = true;
+      try {
+        await submit('/personal/registro', 'DELETE');
+        location.reload();
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        removeButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

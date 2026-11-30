@@ -127,7 +127,7 @@ class Store:
         if self.sqlite:
             with self.engine.connect() as connection:
                 connection.exec_driver_sql("PRAGMA journal_mode=WAL")
-        with self.engine.begin() as connection:
+        with self.write() as connection:
             if not self.sqlite:
                 connection.execute(text("CREATE SCHEMA IF NOT EXISTS identidad_api"))
                 connection.execute(text("REVOKE ALL ON SCHEMA identidad_api FROM PUBLIC"))
@@ -205,19 +205,22 @@ class Store:
         ))
 
     def register(self, client: str, intake: Intake, duration: int) -> str:
+        with self.write() as connection:
+            if not self._client_lock(connection, client):
+                raise ValueError("Cliente inexistente.")
+            return self._insert_grant(connection, client, intake, duration)
+
+    def _insert_grant(self, connection, client: str, intake: Intake, duration: int) -> str:
         grant = str(uuid4())
         timestamp = epoch()
         data = Identity(nombres=intake.nombres, apellidos=intake.apellidos, fuente=intake.fuente)
         content = self.cipher.encrypt(json.dumps({"datos": data.model_dump(), "finalidad": intake.finalidad}).encode())
-        with self.write() as connection:
-            if not self._client_lock(connection, client):
-                raise ValueError("Cliente inexistente.")
-            connection.execute(insert(grants).values(
-                id=grant, cliente_id=client, contenido=content, vence_en=timestamp + duration,
-                documento_hash=self._fingerprint("cc", client, intake.numero_documento),
-                referencia_hash=self._fingerprint("referencia", client, intake.referencia_autorizacion),
-            ))
-            self._event(connection, client, grant, "registro", timestamp)
+        connection.execute(insert(grants).values(
+            id=grant, cliente_id=client, contenido=content, vence_en=timestamp + duration,
+            documento_hash=self._fingerprint("cc", client, intake.numero_documento),
+            referencia_hash=self._fingerprint("referencia", client, intake.referencia_autorizacion),
+        ))
+        self._event(connection, client, grant, "registro", timestamp)
         return grant
 
     def revoke_grant(self, grant: str) -> bool:
@@ -226,12 +229,15 @@ class Store:
             if client is None:
                 return False
             self._client_lock(connection, client)
-            connection.execute(update(grants).where(grants.c.id == grant).values(
-                contenido=None, documento_hash=None, referencia_hash=None,
-            ))
-            connection.execute(delete(receipts).where(receipts.c.autorizacion_id == grant))
-            self._event(connection, client, grant, "revocacion", epoch())
+            self._remove_grant(connection, client, grant)
             return True
+
+    def _remove_grant(self, connection, client: str, grant: str) -> None:
+        connection.execute(update(grants).where(grants.c.id == grant).values(
+            contenido=None, documento_hash=None, referencia_hash=None,
+        ))
+        connection.execute(delete(receipts).where(receipts.c.autorizacion_id == grant))
+        self._event(connection, client, grant, "revocacion", epoch())
 
     def purge(self, audit_days: int) -> dict:
         timestamp = epoch()

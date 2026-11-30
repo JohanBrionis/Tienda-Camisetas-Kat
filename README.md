@@ -4,6 +4,14 @@ API REST para consultar registros autorizados de cédula de ciudadanía y valida
 
 La API devuelve los nombres y apellidos de un registro que tu organización cargó con autorización vigente. El cliente presenta su API Key, el número de cédula y el ID de esa autorización. El campo `estado_documento` se reporta como `no_verificado` porque la vigencia oficial se consulta por un canal autorizado de la Registraduría. [Fuentes oficiales y acceso al ANI](docs/fuentes.md)
 
+## Consulta personal en Windows x64
+
+Descarga y extrae todo el ZIP. Ejecuta `Abrir-Consulta-Personal.cmd`. La primera vez, guarda tu cédula, tus nombres y tus apellidos. Las siguientes veces, ingresa solo tu cédula para consultar el nombre completo. [Descargar paquete para Windows x64](descargas/Identidad-Colombia-Demo-Windows-x64.zip?raw=true)
+
+El registro se guarda en `%LOCALAPPDATA%\IdentidadColombia` y se puede borrar desde la página. El nombre proviene de los datos que registraste. La consulta no comprueba la vigencia oficial del documento.
+
+Desde el código fuente, ejecuta `uv sync --locked` y `uv run python demo_windows/arrancar_demo.py --personal`.
+
 ## Demo para Windows x64
 
 Descarga y extrae todo el ZIP. Ejecuta `Abrir-Demo.cmd`, deja la ventana abierta y pulsa **Probar consulta** en el navegador. El paquete incluye Python y arranca la API en tu equipo con un registro ficticio. [Descargar demo para Windows x64](descargas/Identidad-Colombia-Demo-Windows-x64.zip?raw=true)
