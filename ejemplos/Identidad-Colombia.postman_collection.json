@@ -1,0 +1,48 @@
+{
+  "info": {
+    "name": "Identidad Colombia",
+    "description": "Proyecto de Johan Manuel Gonzalez Brionis. Carga en las variables los valores de la demostración local.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "baseUrl", "value": "http://127.0.0.1:8767"},
+    {"key": "apiKey", "value": ""},
+    {"key": "autorizacionId", "value": ""},
+    {"key": "cedulaDemo", "value": "9000000001"},
+    {"key": "idempotencia", "value": "consulta-demo-01"}
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {"key": "key", "value": "x-api-key", "type": "string"},
+      {"key": "value", "value": "{{apiKey}}", "type": "string"},
+      {"key": "in", "value": "header", "type": "string"}
+    ]
+  },
+  "item": [
+    {"name": "Salud", "request": {"method": "GET", "auth": {"type": "noauth"}, "url": "{{baseUrl}}/salud"}},
+    {"name": "Saldo", "request": {"method": "GET", "url": "{{baseUrl}}/v1/saldo"}},
+    {
+      "name": "Validar formato de CC",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/documentos/validar",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\"tipo_documento\": \"CC\", \"numero_documento\": \"{{cedulaDemo}}\"}"}
+      }
+    },
+    {
+      "name": "Consultar registro autorizado",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/identidad/consultar",
+        "header": [
+          {"key": "Content-Type", "value": "application/json"},
+          {"key": "Idempotency-Key", "value": "{{idempotencia}}"}
+        ],
+        "body": {"mode": "raw", "raw": "{\"tipo_documento\": \"CC\", \"numero_documento\": \"{{cedulaDemo}}\", \"autorizacion_id\": \"{{autorizacionId}}\"}"}
+      }
+    },
+    {"name": "Catálogo DIVIPOLA", "request": {"method": "GET", "auth": {"type": "noauth"}, "url": "{{baseUrl}}/v1/catalogos/divipola?departamento=68&limite=5"}}
+  ]
+}
