@@ -8,6 +8,8 @@ La API devuelve los nombres y apellidos de un registro que tu organización carg
 
 Descarga y extrae todo el ZIP. Ejecuta `Abrir-Demo.cmd`, deja la ventana abierta y pulsa **Probar consulta** en el navegador. El paquete incluye Python y arranca la API en tu equipo con un registro ficticio. [Descargar demo para Windows x64](descargas/Identidad-Colombia-Demo-Windows-x64.zip?raw=true)
 
+La consola muestra la dirección de la demo cuando el servidor está listo. Si no se abre el navegador automáticamente, copia esa dirección.
+
 ## Arranque local
 
 Requiere Python 3.11 o posterior y [uv](https://docs.astral.sh/uv/getting-started/installation/). La base local es SQLite y la prueba usa datos ficticios.

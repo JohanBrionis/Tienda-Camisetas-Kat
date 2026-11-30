@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demostración de Identidad Colombia</title>
+  <style>
+    :root { color-scheme: light; font: 100% system-ui, sans-serif; color: #14233a; background: #edf1f5; }
+    body { margin: 0; padding: clamp(1rem, 5vw, 4rem); }
+    main { max-width: 46rem; margin: auto; background: #fff; border: 1px solid #d5dee9; border-radius: 1rem; padding: clamp(1rem, 5vw, 2rem); }
+    h1 { margin-block: 0 .5rem; line-height: 1.15; }
+    p { margin-block: .5rem 1rem; line-height: 1.5; }
+    button, a { font: inherit; font-weight: 600; }
+    button { padding: .7rem 1rem; background: #173f74; color: #fff; border: 0; border-radius: .45rem; cursor: pointer; }
+    button:disabled { cursor: wait; opacity: .7; }
+    a { color: #173f74; }
+    .actions { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; }
+    output { display: block; font-weight: 600; margin-top: 1rem; }
+    pre { padding: 1rem; background: #14233a; color: #f0f5ff; border-radius: .5rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Identidad Colombia</h1>
+    <p>Prueba la API con un registro ficticio. La respuesta muestra el nombre, la fuente, el estado del documento y los créditos del cliente de demostración.</p>
+    <div class="actions">
+      <button type="button" id="consultar">Probar consulta</button>
+      <a href="/docs">Abrir Swagger</a>
+    </div>
+    <output id="estado" aria-live="polite"></output>
+    <pre id="resultado" hidden></pre>
+  </main>
+  <script>
+    const demo = __VALORES_DEMO__;
+    const consultar = document.querySelector('#consultar');
+    const estado = document.querySelector('#estado');
+    const resultado = document.querySelector('#resultado');
+
+    consultar.addEventListener('click', async () => {
+      consultar.disabled = true;
+      resultado.hidden = true;
+      estado.textContent = 'Consultando…';
+      try {
+        const response = await fetch('/v1/identidad/consultar', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': demo.api_key,
+            'Idempotency-Key': 'consulta-demo-navegador'
+          },
+          body: JSON.stringify({
+            tipo_documento: 'CC',
+            numero_documento: demo.numero_documento,
+            autorizacion_id: demo.autorizacion_id
+          })
+        });
+        const value = await response.json();
+        estado.textContent = 'HTTP ' + response.status;
+        resultado.textContent = JSON.stringify(value, null, 2);
+        resultado.hidden = false;
+      } catch {
+        estado.textContent = 'La API no respondió. Revisa que la ventana de la demostración siga abierta.';
+      } finally {
+        consultar.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
